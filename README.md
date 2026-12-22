@@ -107,3 +107,12 @@ pio device monitor
 
 - A ボタン: スタート（プレイ中は振らずに「シャン」）/ B ボタン: 設定（感度・音量・ずれ）/ B 長押し: もどる
 - スマホアプリとつながると、タイトルに「スマホと接続中」と出て、スタートはスマホから受ける
+
+### StickS3 単体版 (`standalone/`)
+
+スマホも G2 も使わず、StickS3 だけで遊ぶ版。スマホ連携 (BLE) を外してあるだけで、
+曲・譜面・判定・画面は同じ `src/` をビルドしている (`-DXMAS_PHONE_LINK=0`)。
+
+```bash
+cd standalone && pio run -t upload
+```

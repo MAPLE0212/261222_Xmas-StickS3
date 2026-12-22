@@ -17,6 +17,11 @@
 #pragma once
 #include <stdint.h>
 
+// 1 = スマホ連携あり (既定)。standalone/ のビルドでは 0 にして BLE を外す
+#ifndef XMAS_PHONE_LINK
+#define XMAS_PHONE_LINK 1
+#endif
+
 namespace phonelink {
 
 constexpr uint8_t CMD_PING  = 0x01;
@@ -37,6 +42,7 @@ struct Command {
   uint8_t  flags;         // START
 };
 
+#if XMAS_PHONE_LINK
 void begin(const char* name);
 bool connected();
 
@@ -46,5 +52,15 @@ bool poll(Command& out);
 void sendPong(uint32_t seq, uint32_t stickUs);
 void sendShake(uint32_t onsetUs, float peakG, bool strong);
 void sendOnset(uint32_t onsetUs);
+
+#else
+// StickS3 単体版 (standalone/) では BLE を入れない。呼び出し側はそのままで何もしない
+inline void begin(const char*) {}
+inline bool connected() { return false; }
+inline bool poll(Command&) { return false; }
+inline void sendPong(uint32_t, uint32_t) {}
+inline void sendShake(uint32_t, float, bool) {}
+inline void sendOnset(uint32_t) {}
+#endif
 
 }  // namespace phonelink

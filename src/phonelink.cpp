@@ -1,5 +1,7 @@
 #include "phonelink.h"
 
+#if XMAS_PHONE_LINK
+
 #include <Arduino.h>
 #include <NimBLEDevice.h>
 #include <string.h>
@@ -121,3 +123,5 @@ void sendOnset(uint32_t onsetUs) {
 }
 
 }  // namespace phonelink
+
+#endif  // XMAS_PHONE_LINK
