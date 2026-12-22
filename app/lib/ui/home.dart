@@ -442,7 +442,7 @@ class _ResultOverlay extends StatelessWidget {
                         onPressed: () => ctrl.setDifficulty(
                           ctrl.difficulty == Difficulty.easy ? Difficulty.normal : Difficulty.easy,
                         ),
-                        child: Text(ctrl.difficulty == Difficulty.easy ? 'ふつうに挑戦' : 'やさしいで遊ぶ'),
+                        child: FittedBox(child: Text(ctrl.difficulty == Difficulty.easy ? 'ふつうに挑戦' : 'やさしいで遊ぶ')),
                       ),
                     ),
                     const SizedBox(width: 10),

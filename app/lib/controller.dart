@@ -163,8 +163,31 @@ class GameController extends ChangeNotifier {
     await _showIdle();
   }
 
+  /// `--dart-define=DEMO=true` でビルドすると自動で振る (README のスクショ・展示用)
+  static const bool demo = bool.fromEnvironment('DEMO');
+  double _demoLastHoldMs = 0;
+
+  void _demoPlay(double now) {
+    for (final s in game.notes) {
+      final n = s.note;
+      if (n.t > now) break;
+      if (s.judge != Judge.none) continue;
+      if (n.type == NoteType.hold) {
+        if (now <= n.end - 80 && now - _demoLastHoldMs > 110) {
+          _demoLastHoldMs = now;
+          game.onShake(now, false, nowMs());
+          _flash(nowUs());
+        }
+      } else if (now - n.t < 40) {
+        game.onShake(n.t + 8, n.type == NoteType.strong, nowMs());
+        _flash(nowUs());
+      }
+    }
+  }
+
   void _tick() {
     final now = songMs;
+    if (demo) _demoPlay(now - inputOffsetMs);
     game.update(now - inputOffsetMs, nowMs());
     if (now > chart.lengthMs + 600) {
       unawaited(_finish());

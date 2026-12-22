@@ -1,9 +1,102 @@
 # Xmas シャンシャン StickS3
 
-M5Stack **StickS3** を振ると「シャンシャン」と鈴が鳴る、クリスマスのリズムゲーム。
-曲は **We Wish You a Merry Christmas**（パブリックドメイン）。振るタイミングは画面にリズムゲーム風に表示する。
+M5Stack **StickS3** を鈴のように振って遊ぶ、クリスマスのリズムゲーム。
+曲は **We Wish You a Merry Christmas**（パブリックドメイン）。タイミングよく振ると「シャン」と鈴が鳴る。
 
-将来は **Even G2**（Even Hub アプリ）にもノーツを表示する。まずは StickS3 単体で完成させる。
+ノーツは StickS3 の画面、iPhone アプリ、**Even G2**（スマートグラス）の 3 か所に出せる。
+StickS3 だけでも遊べるし、iPhone とつなげば眼鏡を見ながら振って遊べる。
+
+| タイトル | プレイ中 | シャカシャカ | 結果 | StickS3 |
+|---|---|---|---|---|
+| ![タイトル](docs/img/app_title.png) | ![プレイ中](docs/img/app_play.png) | ![シャカシャカ](docs/img/app_hold.png) | ![結果](docs/img/app_result.png) | ![StickS3](docs/img/stick_title.png) |
+
+iPhone アプリの画面は iOS シミュレーターで撮った（自動プレイのデモモード）。
+
+## 遊び方
+
+### ノーツの種類
+
+| ノーツ | 見た目 | やること |
+|---|---|---|
+| ふつう | 金の玉 | 判定の輪に来たら 1 回振る |
+| 強振り | 赤い玉「!」 | 大きく振る（ふつうに振ると GOOD 止まり。やさしいでは OK） |
+| シャカシャカ | 緑の帯 | 帯が輪を通る間、振り続ける |
+
+判定は PERFECT / GREAT / GOOD / MISS。歌詞の音節にノーツが付いていて、サビと 2 番で密度が上がり、
+最後は 1 音上がって 2 小節のシャカシャカで終わる。
+
+### むずかしさ
+
+| | ふつう | やさしい |
+|---|---|---|
+| ノーツ | 140 | 90（8 分の連打なし） |
+| 判定 (PERFECT / GREAT / GOOD) | ±45 / 90 / 140 ms | ±70 / 120 / 180 ms |
+| 強振り | 強く振らないと GOOD | 最後の 1 つだけ。弱くても OK |
+
+ハイスコアはむずかしさごとに記録する。
+
+### StickS3 だけで遊ぶ
+
+1. 電源を入れてタイトルが出たら、**A ボタン（正面）** でスタート
+2. 落ちてくるノーツが下の線に来たら振る
+3. **B ボタン（横）** で設定（むずかしさ・感度・音量・ずれ）。B 長押しでもどる
+4. プレイ中に B を押すと音量が変わる
+
+### iPhone アプリと Even G2 で遊ぶ
+
+1. iPhone アプリを開き、左上の **StickS3** と **G2** のマークをタップしてつなぐ
+   - G2 は「探す」→ 眼鏡のシリアル番号のボタンをタップ。左右そろうと「左右OK」になる
+   - Even の公式アプリが眼鏡をつかんでいるとつながらないので、先に終了しておく
+2. むずかしさのカードを選び、音楽を **スマホ** か **StickS3** から鳴らすかを選ぶ
+3. **スタート**（眼鏡のタッチでもスタート / やめる）
+4. 眼鏡には文字のレーンが出る。左の【 】にノーツが入ったら振る
+5. StickS3 がなくても、スマホの画面をタップすれば「シャン」になる
+
+音がずれて感じるときは、右上の設定でタイミングを合わせる（Bluetooth イヤホンなら「音のずれ」を ＋150〜250）。
+
+## システム構成
+
+```mermaid
+flowchart LR
+  subgraph STICK["StickS3 (ESP32-S3)"]
+    IMU["BMI270 加速度"] --> SHAKE["振り検出<br/>強さも判定"]
+    SHAKE --> BELL["鈴の音を合成"]
+    MUSIC["伴奏<br/>起動時に PSRAM へ合成"] --> SPK["スピーカー"]
+    BELL --> SPK
+    SHAKE --> JUDGE1["判定 game.cpp"]
+    JUDGE1 --> LCD["液晶 135x240"]
+  end
+
+  subgraph PHONE["iPhone アプリ (Flutter)"]
+    CLOCK["時計の基準<br/>PING/PONG で時計合わせ"]
+    PLAYER["伴奏 song.wav"]
+    JUDGE2["判定 game.dart<br/>StickS3 と同じ規則"]
+    UI["ゲーム画面"]
+    G2OUT["眼鏡の表示<br/>往復時間ぶん先回り"]
+    CLOCK --> JUDGE2
+    PLAYER --> CLOCK
+    JUDGE2 --> UI
+    JUDGE2 --> G2OUT
+  end
+
+  G2["Even G2<br/>文字のレーン"]
+
+  SHAKE -- "BLE: 振った時刻 (StickS3 の時計)" --> CLOCK
+  CLOCK -- "BLE: START (曲の0秒の時刻) / STOP / 音量" --> STICK
+  G2OUT -- "Even Enterprise SDK (BLE)" --> G2
+  G2 -- "タッチ: スタート / やめる" --> PHONE
+```
+
+- **時計の基準はスマホ**。曲の 0 秒が聞こえる時刻をスマホの時計で決め、StickS3 にも送る。
+- 振りのイベントには StickS3 の時刻が入っているので、BLE の遅れは判定に影響しない。
+- 曲と譜面の正本は `src/` の C++ だけ。スマホ用の `song.wav` と `chart*.json` は同じコードを Mac でビルドして書き出す。
+
+| フォルダ | 中身 |
+|---|---|
+| `src/` | StickS3 のファームウェア（曲・譜面・判定・画面・BLE） |
+| `standalone/` | スマホ連携を外した StickS3 単体版のビルド設定 |
+| `app/` | iPhone アプリ（Flutter）。Even G2 の表示もここから |
+| `tools/` | 曲と譜面をスマホ用に書き出すツール |
 
 ## ハードウェア (StickS3)
 
@@ -38,7 +131,7 @@ M5Stack **StickS3** を振ると「シャンシャン」と鈴が鳴る、クリ
   時計は再生開始時刻からの経過時間で取り、遅延オフセットを調整できるようにする。
 - **画面**: 縦向きで、上からノーツが落ちてきて判定ラインで振る。スコア・コンボ・進行バーを表示する。
 
-## Even G2 連携（Enterprise SDK のスマホアプリ）
+## Even G2 連携のしくみ（Enterprise SDK のスマホアプリ）
 
 Even Hub の **Enterprise** は WebView プラグインではなく、G2 用の iOS/Android アプリを自分で作る SDK。
 WebView プラグインは Bluetooth が使えないが、ネイティブアプリなら StickS3 と BLE で直接つなげられる。
@@ -91,13 +184,15 @@ PERFECT!   12 COMBO   3400
    - 初回だけ: iPhone のデベロッパモードをオン、Xcode に Apple ID でサインイン、
      iPhone の「設定 → 一般 → VPNとデバイス管理」で自分の Apple ID を信頼
 
-**Xcode は今の 16.4 のままでよい。** 公式の iOS 用 SDK は Swift 6.4.2 でビルド済みのバイナリで、
+**Even の SDK はソースのまま同梱している。** 公式の iOS 用 SDK は Swift 6.4.2 でビルド済みのバイナリで、
 本来は Xcode 27（macOS Tahoe 26.6 以上）が要る。そこで同じ版 (0.1.0-beta.15) の SDK をソースのまま
-`app/third_party/even_devices_native/` に置き、アプリと一緒にビルドしている。
-Xcode 16.4 で通すために 1 か所だけ書き方を変えた（`Vendor/PATCHES.md`）。
+`app/third_party/even_devices_native/` に置き、アプリと一緒にビルドしている（Apache 2.0）。
+古い Swift で通すために 1 か所だけ書き方を変えた（`Vendor/PATCHES.md`）。
 Xcode 27 が使えるようになったら、`app/pubspec.yaml` を公式の git 指定に戻せる。
 
 テスト（判定ロジックと眼鏡の画面）: `cd app && flutter test`
+
+デモモード（自動で振る。スクショや展示用）: `flutter build ios --dart-define=DEMO=true ...` のように `DEMO=true` を付けてビルドする。
 
 ## StickS3 のビルド
 
