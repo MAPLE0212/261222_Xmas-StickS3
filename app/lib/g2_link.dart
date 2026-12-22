@@ -179,7 +179,12 @@ class G2Link extends ChangeNotifier {
         }
       case 'evenHub':
         final ev = e.event;
-        if (e.phase == 'closed' || ev == 'exit' || ev == 'abnormalExit') {
+        if (e.phase == 'failed') {
+          // transportFailed の中身 (timedOut / busy / writeFailed ...) はこちらに来る
+          lastHubFailure = e.failure;
+          pageActive = false;
+          _setStatus('眼鏡の画面が落ちた: ${_hubFailure(e.failure)}');
+        } else if (e.phase == 'closed' || ev == 'exit' || ev == 'abnormalExit') {
           pageActive = false;
           notifyListeners();
         }
@@ -231,7 +236,8 @@ class G2Link extends ChangeNotifier {
           if (e.code != 'busy' && e.code != 'notReady' && e.code != 'transportFailed') break;
         }
       }
-      _setStatus('画面を開けません: ${_reason(lastCode ?? "?")} (code: $lastCode)。「画面を開く」で試せます');
+      final detail = lastCode == 'transportFailed' && lastHubFailure != null ? ' / ${_hubFailure(lastHubFailure)}' : '';
+      _setStatus('画面を開けません: ${_reason(lastCode ?? "?")}$detail (code: $lastCode)。「画面を開く」で試せます');
     } catch (e) {
       _setStatus('画面を開けません: $e');
     } finally {
@@ -291,6 +297,20 @@ class G2Link extends ChangeNotifier {
       _busy = false;
     }
   }
+
+  /// evenHub の failed イベントに入っている、送信が失敗したくわしい理由
+  String? lastHubFailure;
+
+  String _hubFailure(String? f) => switch (f) {
+        'timedOut' => '右のつるから 3 秒返事がない (timedOut。Even アプリが眼鏡を使っているかも)',
+        'busy' => '右のつるが別の命令を処理中 (busy)',
+        'writeFailed' => 'Bluetooth の書き込みに失敗 (writeFailed)',
+        'transportRejected' => '眼鏡に送信を断られた (transportRejected)',
+        'deviceRejected' => '眼鏡に命令を断られた (deviceRejected)',
+        'disconnected' => '接続が切れた (disconnected)',
+        'heartbeatRejected' => '生存確認が通らなかった (heartbeatRejected)',
+        _ => f ?? '不明',
+      };
 
   String _reason(String code) => switch (code) {
     'notReady' => '眼鏡の準備がまだ (つないだ直後か、画面が閉じている)',
