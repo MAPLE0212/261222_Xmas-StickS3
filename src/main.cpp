@@ -5,12 +5,14 @@
 //   メイン (core 1): ボタン・IMU・振り検出・判定・音を鳴らす (I2C はすべてここ)
 //   描画   (core 0): 画面を描いて送る (SPI のみ)
 //   スピーカー (core 0, M5Unified 内): I2S 出力
+//   BLE (NimBLE): スマホアプリ (Even G2 表示) とのリンク。phonelink.h を参照
 
 #include <M5Unified.h>
 #include <Preferences.h>
 
 #include "bell.h"
 #include "game.h"
+#include "phonelink.h"
 #include "music.h"
 #include "shake.h"
 #include "ui.h"
@@ -36,6 +38,8 @@ uint32_t g_lastBtnMs   = 0;
 float    g_onsetSongMs = 0;
 int      g_bellIdx     = 0;
 int      g_lastComboMilestone = 0;
+bool     g_musicPending = false;   // リンク時: 指定の時刻になったら StickS3 で曲を鳴らす
+int      g_linkOffsetMs = 0;       // リンク時はスマホの設定を使う
 
 // ---------------------------------------------------------------- 音
 void playSample(const bell::Sample& s, uint8_t ch) {
@@ -71,11 +75,31 @@ void startGame() {
   g_game.reset();
   g_lastComboMilestone = 0;
   g_ui.newBest         = false;
+  g_ui.linkMode        = false;
+  g_musicPending       = false;
   M5.Speaker.stop();
   M5.Speaker.playRaw(music::pcm(), music::pcmLength(), music::SAMPLE_RATE, false, 1, MUSIC_CH, true);
   g_ui.startUs = micros();
   g_ui.scene   = SCENE_PLAY;
 }
+
+// スマホから START が来た。曲の0秒が聞こえる時刻 (StickS3 の時計) が入っている
+void startLinkedGame(const phonelink::Command& cmd) {
+  g_game.reset();
+  g_lastComboMilestone = 0;
+  g_ui.newBest         = false;
+  g_ui.linkMode        = true;
+  g_linkOffsetMs       = cmd.inputOffsetMs;
+  M5.Speaker.stop();
+  // songMsAt() は音の遅れぶんを引くので、その分だけ早い時刻を基準にする
+  g_ui.startUs   = cmd.songZeroUs - (uint32_t)(ui::AUDIO_LATENCY_MS * 1000.0f);
+  g_musicPending = cmd.flags & phonelink::START_FLAG_STICK_MUSIC;
+  g_ui.scene     = SCENE_PLAY;
+  Serial.printf("[link] start in %ld ms, stickMusic=%d offset=%d\n",
+                (long)((int32_t)(g_ui.startUs - micros()) / 1000), (int)g_musicPending, g_linkOffsetMs);
+}
+
+int currentOffsetMs() { return g_ui.linkMode ? g_linkOffsetMs : g_ui.offsetMs; }
 
 void finishGame() {
   uint32_t score = g_game.score();
@@ -93,13 +117,14 @@ void finishGame() {
 
 void quitToTitle() {
   M5.Speaker.stop();
+  g_musicPending = false;
   g_ui.scene = SCENE_TITLE;
 }
 
 // 振った (または A ボタン) をゲームに伝える
 void judgeShake(float songMs, bool strong) {
   if (g_ui.scene != SCENE_PLAY) return;
-  g_game.onShake(songMs - g_ui.offsetMs, strong, millis());
+  g_game.onShake(songMs - currentOffsetMs(), strong, millis());
 }
 
 // ---------------------------------------------------------------- 入力
@@ -141,9 +166,11 @@ void handleButtons() {
 
     case SCENE_PLAY:
       if (M5.BtnA.wasPressed()) {   // 振らずに遊ぶ / 動作確認用
+        uint32_t us = micros();
         playBell();
         g_ui.lastShakeMs = millis();
-        judgeShake(ui::songMsAt(g_ui, micros()), false);
+        judgeShake(ui::songMsAt(g_ui, us), false);
+        phonelink::sendShake(us, 0, false);
       }
       if (M5.BtnB.wasHold()) quitToTitle();
       break;
@@ -170,18 +197,34 @@ void handleImu() {
       g_ui.lastStrongMs = millis();
     }
     judgeShake(g_onsetSongMs, strong);
+    phonelink::sendShake(g_shake.onsetUs(), g_shake.peak(), strong);
   }
   if (r & ShakeDetector::ONSET) {
     playBell();   // 待たずにすぐ鳴らす
     g_onsetSongMs    = ui::songMsAt(g_ui, g_shake.onsetUs());
     g_ui.lastShakeMs = millis();
     ++g_ui.shakeCount;
+    phonelink::sendOnset(g_shake.onsetUs());
+  }
+}
+
+void handleLink() {
+  g_ui.linkConnected = phonelink::connected();
+  phonelink::Command cmd;
+  while (phonelink::poll(cmd)) {
+    if (cmd.type == phonelink::CMD_START) startLinkedGame(cmd);
+    else if (cmd.type == phonelink::CMD_STOP && g_ui.scene == SCENE_PLAY) quitToTitle();
   }
 }
 
 void updatePlay() {
-  float songMs = ui::songMsAt(g_ui, micros());
-  g_game.update(songMs - g_ui.offsetMs, millis());
+  uint32_t now = micros();
+  if (g_musicPending && (int32_t)(now - g_ui.startUs) >= 0) {
+    g_musicPending = false;
+    M5.Speaker.playRaw(music::pcm(), music::pcmLength(), music::SAMPLE_RATE, false, 1, MUSIC_CH, true);
+  }
+  float songMs = ui::songMsAt(g_ui, now);
+  g_game.update(songMs - currentOffsetMs(), millis());
 
   // 25 コンボごとにキラキラ
   int milestone = g_game.combo() / 25;
@@ -245,6 +288,7 @@ void setup() {
   if (!ok) {
     for (;;) delay(1000);   // 画面に「メモリ不足」を出したまま止まる
   }
+  phonelink::begin("StickS3-Xmas");
   g_ui.scene = SCENE_TITLE;
 }
 
@@ -255,6 +299,7 @@ void loop() {
     handleButtons();
   }
   handleImu();
+  handleLink();
   if (g_ui.scene == SCENE_PLAY) updatePlay();
   delay(1);
 }

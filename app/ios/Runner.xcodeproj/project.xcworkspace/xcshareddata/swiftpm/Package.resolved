@@ -1,0 +1,15 @@
+{
+  "originHash" : "3cb68c43a1f4330109157e2dfbada1e915f96c42e33337854760b7e220504787",
+  "pins" : [
+    {
+      "identity" : "enterprise_sdk",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/even-realities/enterprise_sdk.git",
+      "state" : {
+        "revision" : "250aa0490733c963d5b96cad3c27478d1b23a3e4",
+        "version" : "0.1.0-beta.15"
+      }
+    }
+  ],
+  "version" : 3
+}

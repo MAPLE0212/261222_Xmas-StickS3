@@ -4,3 +4,5 @@
 node_modules/
 dist/
 *.ehpk
+build/
+app/assets/licenses/*.json

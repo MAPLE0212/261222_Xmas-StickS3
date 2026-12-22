@@ -38,12 +38,60 @@ M5Stack **StickS3** を振ると「シャンシャン」と鈴が鳴る、クリ
   時計は再生開始時刻からの経過時間で取り、遅延オフセットを調整できるようにする。
 - **画面**: 縦向きで、上からノーツが落ちてきて判定ラインで振る。スコア・コンボ・進行バーを表示する。
 
-## Even G2 連携（あとで）
+## Even G2 連携（Enterprise SDK のスマホアプリ）
 
-ノーツを 1 個ずつ送るのではなく、譜面と再生開始時刻を最初に共有し、時計を同期したうえで
-G2 側が表示遅延ぶん先回りして描く方式にする予定。
+Even Hub の **Enterprise** は WebView プラグインではなく、G2 用の iOS/Android アプリを自分で作る SDK。
+WebView プラグインは Bluetooth が使えないが、ネイティブアプリなら StickS3 と BLE で直接つなげられる。
+そこで `app/` に Flutter アプリを作った。
 
-## ビルド
+```
+StickS3 ──BLE──▶ iPhone アプリ (Flutter) ──Enterprise SDK──▶ Even G2
+ 振り検出         時計の基準・判定・音楽再生              テキストで譜面表示
+ 鈴を鳴らす
+```
+
+- **時計の基準はスマホ**。「曲の0秒が聞こえるスマホ時刻」を決めて、StickS3 にも送る。
+  - 音楽をスマホで鳴らす: プレーヤーの再生位置から 0 秒の時刻を求める（イヤホンの遅れは「音のずれ」で足す）
+  - 音楽を StickS3 で鳴らす: 1.5 秒先の時刻を予約して StickS3 が鳴らす
+- **時計合わせ**: PING/PONG で StickS3 の `micros()` をもらい、往復がいちばん短いサンプルで対応を作る。
+  振りのイベントには StickS3 の時刻が入っているので、BLE の遅れは判定に影響しない。
+- **判定**は StickS3 とスマホで同じ規則（`src/game.cpp` と `app/lib/game.dart`）。同じ入力なら同じ結果になる。
+- **G2 の表示**: 画像は 1 枚 0.5〜2 秒かかるので、文字でレーンを描く。8分音符 1 つ = 1 マスで、
+  左の【 】に入ったときが振るタイミング。`updateText` は眼鏡の ACK を待つので、その往復時間を測り、
+  「往復の 6 割 + 手動調整」だけ先回りして送る。間に合わないステップは飛ばす。
+
+```
+♪ We wish you a ［mer］ry Christmas,
+
+【●】・・●・・●・●●・・◎・
+
+PERFECT!   12 COMBO   3400
+```
+
+### BLE プロトコル
+
+`src/phonelink.h` に書いてある（PING / START / STOP と PONG / SHAKE / ONSET）。
+
+### 曲と譜面の書き出し
+
+曲と譜面は `src/music.cpp` と `src/game.cpp` だけが正本。スマホ用は同じコードを Mac でビルドして書き出す。
+
+```bash
+./tools/export_assets.sh   # app/assets/song.wav (44.1kHz) と chart.json を作る
+```
+
+### アプリを動かすまで
+
+1. Even Hub の Enterprise ページで、眼鏡のシリアル番号と app ID (`com.maple0212.xmasShanshan`) を登録し、
+   「Download licenses」したファイルを `app/assets/licenses/licenses.json` に置く（git には入れない）。
+   G2 のファームウェアは 2.5.0 以上が必要。
+2. **Xcode を新しくする**。Enterprise SDK の iOS 版は Swift 6.4.2 でビルドされていて、Xcode 16.4 (Swift 6.1.2) では読み込めない。
+3. Flutter の Swift Package Manager を有効にする（SDK が SwiftPM 専用のため。設定済み）: `flutter config --enable-swift-package-manager`
+4. `cd app && flutter run`
+
+テスト（判定ロジックと眼鏡の画面）: `cd app && flutter test`
+
+## StickS3 のビルド
 
 PlatformIO（`~/.platformio/penv/bin/pio`）を使う。
 
@@ -51,3 +99,6 @@ PlatformIO（`~/.platformio/penv/bin/pio`）を使う。
 pio run -t upload
 pio device monitor
 ```
+
+- A ボタン: スタート（プレイ中は振らずに「シャン」）/ B ボタン: 設定（感度・音量・ずれ）/ B 長押し: もどる
+- スマホアプリとつながると、タイトルに「スマホと接続中」と出て、スタートはスマホから受ける

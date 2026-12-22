@@ -163,7 +163,8 @@ void drawTitle(uint32_t nowMs) {
   text("Xmas!", W / 2, 40, C_GOLD, &fonts::FreeSerifBoldItalic12pt7b);
   bool burst = nowMs - g_state->lastShakeMs < 250;
   drawTree(LANE_X, 54, nowMs, burst);
-  textJa("振ってシャンシャン", W / 2, 176, C_WHITE);
+  if (g_state->linkConnected) textJa("スマホと接続中", W / 2, 176, C_CYAN);
+  else textJa("振ってシャンシャン", W / 2, 176, C_WHITE);
   if ((nowMs / 500) % 2 == 0) textJa("A: スタート", W / 2, 200, C_GOLD);
   textJa("B: せってい", W / 2, 220, C_TEXT_DIM);
   char buf[24];

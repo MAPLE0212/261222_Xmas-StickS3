@@ -5,7 +5,10 @@
 
 namespace music {
 
-constexpr int   SAMPLE_RATE   = 22050;           // StickS3 のスピーカー出力と同じ
+#ifndef MUSIC_SAMPLE_RATE
+#define MUSIC_SAMPLE_RATE 22050   // StickS3 のスピーカー出力と同じ。スマホ用の書き出しでは 44100
+#endif
+constexpr int   SAMPLE_RATE   = MUSIC_SAMPLE_RATE;
 constexpr float BPM           = 144.0f;          // 4分音符
 constexpr float TICK_MS       = 60000.0f / BPM / 2.0f;  // 1 tick = 8分音符
 constexpr int   TICKS_PER_BAR = 6;               // 3拍子

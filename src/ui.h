@@ -22,6 +22,8 @@ struct UiState {
   volatile uint32_t bestScore    = 0;
   volatile bool     newBest      = false;
   volatile bool     audioOk      = true;
+  volatile bool     linkConnected = false; // スマホアプリと BLE でつながっている
+  volatile bool     linkMode      = false; // スマホから始めたゲーム
 };
 
 namespace ui {

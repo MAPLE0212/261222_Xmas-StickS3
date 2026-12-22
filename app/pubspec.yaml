@@ -1,0 +1,31 @@
+name: xmas_shanshan
+description: "Xmas shake rhythm game for StickS3 and Even G2"
+publish_to: 'none'
+version: 1.0.0+1
+
+environment:
+  sdk: ^3.8.1
+
+dependencies:
+  flutter:
+    sdk: flutter
+  # Even G2 Enterprise SDK (公式ドキュメントが指定するコミットに固定)
+  even_devices_native:
+    git:
+      url: https://github.com/even-realities/flutter_enterprise_sdk.git
+      ref: 109a59b54d6cb558e288326dcc3b5fc347de77cf
+  flutter_blue_plus: ^1.35.5
+  just_audio: ^0.10.4
+  shared_preferences: ^2.3.0
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^5.0.0
+
+flutter:
+  uses-material-design: true
+  assets:
+    - assets/song.wav
+    - assets/chart.json
+    - assets/licenses/
