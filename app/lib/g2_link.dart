@@ -4,6 +4,7 @@ import 'dart:convert';
 import 'package:even_devices_native/even_devices_native.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 /// Even G2 Enterprise SDK の窓口。
 ///
@@ -29,6 +30,12 @@ class G2Link extends ChangeNotifier {
 
   /// 見つかった眼鏡: シリアル番号 → (left/right → 接続先)
   final Map<String, Map<String, G2DiscoveredEndpoint>> discovered = {};
+
+  /// 前につないだ眼鏡の左右の接続先 (シリアル番号 → left/right → address)。
+  /// 一度つなぐと iPhone のシステムとつながったままになり、片側が電波を出さなくなる。
+  /// SDK は「前回の接続先を明示すれば、見えていない側も補える」作りなので、それを覚えておく
+  final Map<String, Map<String, String>> remembered = {};
+  static const String _prefsKey = 'g2.endpoints';
 
   /// updateText の往復時間 (ms) の移動平均
   double rttMs = 150;
@@ -64,7 +71,8 @@ class G2Link extends ChangeNotifier {
     try {
       await _sdk.initialize(namespace: namespace, licenseJson: license);
       licensed = true;
-      _setStatus('眼鏡を探してください');
+      await _loadRemembered();
+      _setStatus(remembered.isEmpty ? '眼鏡を探してください' : '前の眼鏡にすぐ接続できます');
     } on PlatformException catch (e) {
       _setStatus('ライセンスが読めません: ${e.message}');
     }
@@ -83,17 +91,61 @@ class G2Link extends ChangeNotifier {
     return sides['left'] != null && sides['right'] != null;
   }
 
+  /// 見えている側と、前回覚えた側を合わせて左右そろうか
+  bool canConnect(String sn) {
+    final seen = discovered[sn] ?? const {};
+    final mem = remembered[sn] ?? const {};
+    return (seen['left'] != null || mem['left'] != null) && (seen['right'] != null || mem['right'] != null);
+  }
+
+  /// 画面に出す候補 (見つかったもの + 前につないだもの)
+  List<String> get candidates => {...remembered.keys, ...discovered.keys}.toList();
+
   Future<void> connect(String sn) async {
-    if (!hasBothSides(sn)) {
+    if (!canConnect(sn)) {
       _setStatus('$sn は片側しか見えていない。Even アプリを終了して、もう一度「探す」');
       return;
     }
     await _sdk.stopScan();
-    final sides = discovered[sn]!;
+    final seen = discovered[sn] ?? const {};
+    final mem = remembered[sn] ?? const {};
+    G2Endpoint pick(String side) =>
+        seen[side] ?? G2Endpoint(address: mem[side]!);
+    final left = pick('left');
+    final right = pick('right');
     connectedSn = sn;
     _setStatus('$sn に接続しています…');
     // iOS は左右両方を渡す (片側だけは受け付けない)
-    await _sdk.connectG2(sn: sn, left: sides['left'], right: sides['right']);
+    await _sdk.connectG2(sn: sn, left: left, right: right);
+    // 両方とも実際に見えていたときだけ覚え直す
+    if (hasBothSides(sn)) {
+      remembered[sn] = {'left': left.address, 'right': right.address};
+      unawaited(_saveRemembered());
+    }
+  }
+
+  Future<void> forget(String sn) async {
+    remembered.remove(sn);
+    await _saveRemembered();
+    notifyListeners();
+  }
+
+  Future<void> _loadRemembered() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final raw = prefs.getString(_prefsKey);
+      if (raw == null) return;
+      final m = jsonDecode(raw) as Map<String, dynamic>;
+      m.forEach((sn, v) {
+        final sides = (v as Map).map((k, a) => MapEntry(k as String, a as String));
+        if (sides['left'] != null && sides['right'] != null) remembered[sn] = sides;
+      });
+    } catch (_) {}
+  }
+
+  Future<void> _saveRemembered() async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(_prefsKey, jsonEncode(remembered));
   }
 
   Future<void> disconnect() async {

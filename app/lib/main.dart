@@ -100,11 +100,12 @@ class _G2Card extends StatelessWidget {
                   style: const TextStyle(fontSize: 12, color: Colors.white70)),
             if (!g2.ready)
               Wrap(spacing: 8, children: [
-                for (final sn in g2.discovered.keys)
-                  ActionChip(
-                    avatar: Icon(g2.hasBothSides(sn) ? Icons.link : Icons.hourglass_empty, size: 18),
-                    label: Text('$sn (${g2.hasBothSides(sn) ? "左右OK" : g2.discovered[sn]!.keys.map((k) => k == "left" ? "左だけ" : "右だけ").join()})'),
+                for (final sn in g2.candidates)
+                  InputChip(
+                    avatar: Icon(g2.canConnect(sn) ? Icons.link : Icons.hourglass_empty, size: 18),
+                    label: Text('$sn (${_sidesLabel(g2, sn)})'),
                     onPressed: () => g2.connect(sn),
+                    onDeleted: g2.remembered.containsKey(sn) ? () => g2.forget(sn) : null,
                   ),
               ]),
           ],
@@ -112,6 +113,13 @@ class _G2Card extends StatelessWidget {
       ),
     );
   }
+}
+
+String _sidesLabel(G2Link g2, String sn) {
+  if (g2.hasBothSides(sn)) return '左右OK';
+  if (g2.remembered.containsKey(sn)) return '前につないだ眼鏡';
+  final seen = g2.discovered[sn]?.keys ?? const <String>[];
+  return seen.map((k) => k == 'left' ? '左だけ' : '右だけ').join();
 }
 
 class _StickCard extends StatelessWidget {
