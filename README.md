@@ -86,7 +86,10 @@ PERFECT!   12 COMBO   3400
    「Download licenses」したファイルを `app/assets/licenses/` (ダウンロードしたファイル名のままでよい) に置く（git には入れない）。
    G2 のファームウェアは 2.5.0 以上が必要。
 2. Flutter の Swift Package Manager を有効にする（SDK が SwiftPM 専用のため。設定済み）: `flutter config --enable-swift-package-manager`
-3. iPhone をつないで `cd app && flutter run`（初回は Xcode で Runner の Signing に自分の Team を選ぶ）
+3. iPhone をつないで `app/tool/ios_device.sh`（ビルド → インストール → 起動）
+   - iPhone 17 / iOS 27 には Xcode 16.4 では入れられないので、Xcode 26.3 を `/Applications/Xcode-26.3.app` に並べて置いて使う
+   - 初回だけ: iPhone のデベロッパモードをオン、Xcode に Apple ID でサインイン、
+     iPhone の「設定 → 一般 → VPNとデバイス管理」で自分の Apple ID を信頼
 
 **Xcode は今の 16.4 のままでよい。** 公式の iOS 用 SDK は Swift 6.4.2 でビルド済みのバイナリで、
 本来は Xcode 27（macOS Tahoe 26.6 以上）が要る。そこで同じ版 (0.1.0-beta.15) の SDK をソースのまま
