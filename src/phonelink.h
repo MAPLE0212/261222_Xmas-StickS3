@@ -35,6 +35,7 @@ constexpr uint8_t EVT_VOLUME = 0x84;  // u8 level, u8 levels
 constexpr uint8_t VOLUME_QUERY = 0xFF; // CMD_VOLUME にこれを送ると、いまの音量を返す
 
 constexpr uint8_t START_FLAG_STICK_MUSIC = 0x01;
+constexpr uint8_t START_FLAG_EASY        = 0x02;  // やさしい譜面で遊ぶ
 
 struct Command {
   uint8_t  type;

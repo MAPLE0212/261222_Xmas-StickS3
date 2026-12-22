@@ -16,10 +16,21 @@ struct Note {
   uint8_t  holdNeed = 0; // HOLD で満点に必要な回数
 };
 
-// 判定の幅 (ms)
-constexpr float WIN_PERFECT = 45.0f;
-constexpr float WIN_GREAT   = 90.0f;
-constexpr float WIN_GOOD    = 140.0f;
+enum Difficulty : uint8_t { DIFF_NORMAL, DIFF_EASY, DIFF_COUNT };
+
+// 難易度ごとのルール
+struct Rules {
+  float perfect;    // 判定の幅 (ms)
+  float great;
+  float good;
+  float holdRatio;  // シャカシャカで満点に必要な、8分音符あたりの振る回数
+  bool  strongCap;  // 強振りノーツを弱く振ったら GOOD どまりにするか
+};
+
+// ふつう: 判定の幅は ±45 / ±90 / ±140 ms
+constexpr Rules RULES_NORMAL = {45.0f, 90.0f, 140.0f, 0.75f, true};
+// やさしい: ノーツは半分くらい、判定は広め、強振りは弱くても OK、シャカシャカも少なめでよい
+constexpr Rules RULES_EASY   = {70.0f, 120.0f, 180.0f, 0.5f, false};
 
 // 表示用の出来事 (判定の文字やエフェクト)
 struct GameEvent {
@@ -31,6 +42,11 @@ struct GameEvent {
 
 class Game {
  public:
+  // 難易度を選んで譜面を作り直す
+  void setDifficulty(Difficulty d);
+  Difficulty difficulty() const { return diff_; }
+  const Rules& rules() const { return rules_; }
+
   void buildChart();
   void reset();
 
@@ -61,6 +77,8 @@ class Game {
   void apply(Note& n, Judge j, bool strong, bool hold, uint32_t nowMs);
 
   std::vector<Note> notes_;
+  Difficulty diff_ = DIFF_NORMAL;
+  Rules rules_ = RULES_NORMAL;
   int  score_ = 0, combo_ = 0, maxCombo_ = 0, judged_ = 0;
   int  counts_[5] = {0};
   int  next_ = 0;          // まだ判定していない最初のノーツ

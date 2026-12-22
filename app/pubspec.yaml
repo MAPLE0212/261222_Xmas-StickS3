@@ -27,4 +27,5 @@ flutter:
   assets:
     - assets/song.wav
     - assets/chart.json
+    - assets/chart_easy.json
     - assets/licenses/

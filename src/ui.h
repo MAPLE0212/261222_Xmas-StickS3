@@ -19,6 +19,7 @@ struct UiState {
   volatile uint32_t shakeCount   = 0;
   volatile int      settingsItem = 0;
   volatile int      sensitivity  = 1;      // 0..2
+  volatile int      difficulty   = 0;      // 0 = ふつう, 1 = やさしい (Difficulty)
   volatile int      volumeLevel  = 3;      // 0..VOLUME_LEVELS-1 (0 = ミュート)
   volatile uint32_t volumeShownMs = 0;     // 音量を変えた時刻 (しばらく画面に出す)
   volatile int      offsetMs     = 0;      // 判定のずれ補正

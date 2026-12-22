@@ -20,6 +20,7 @@ const int _cmdPing = 0x01, _cmdStart = 0x02, _cmdStop = 0x03, _cmdVolume = 0x04;
 const int _evtPong = 0x81, _evtShake = 0x82, _evtOnset = 0x83, _evtVolume = 0x84;
 const int _volumeQuery = 0xFF;
 const int startFlagStickMusic = 0x01;
+const int startFlagEasy = 0x02; // やさしい譜面
 
 enum StickState { idle, scanning, connecting, connected }
 
@@ -203,12 +204,17 @@ class StickLink extends ChangeNotifier {
 
   // ---------------------------------------------------------------- コマンド
   /// 曲の0秒が「聞こえる」スマホ時刻を伝えて、StickS3 側でもゲームを始める
-  Future<void> sendStart({required int songZeroPhoneUs, required int inputOffsetMs, required bool stickMusic}) async {
+  Future<void> sendStart({
+    required int songZeroPhoneUs,
+    required int inputOffsetMs,
+    required bool stickMusic,
+    bool easy = false,
+  }) async {
     final b = ByteData(8)
       ..setUint8(0, _cmdStart)
       ..setUint32(1, phoneToStickUs(songZeroPhoneUs), Endian.little)
       ..setInt16(5, inputOffsetMs.clamp(-32768, 32767), Endian.little)
-      ..setUint8(7, stickMusic ? startFlagStickMusic : 0);
+      ..setUint8(7, (stickMusic ? startFlagStickMusic : 0) | (easy ? startFlagEasy : 0));
     await _cmd?.write(b.buffer.asUint8List(), withoutResponse: false);
   }
 

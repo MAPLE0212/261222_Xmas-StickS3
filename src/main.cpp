@@ -28,6 +28,8 @@ constexpr uint8_t BELL_CH_COUNT    = 4;
 constexpr uint8_t STRONG_CH        = 5;
 constexpr uint8_t SPARKLE_CH       = 6;
 constexpr int     OFFSET_STEP      = 10;
+// 設定画面の並び (ui.cpp の drawSettings と同じ順)
+enum SettingItem { SET_DIFFICULTY, SET_SENSITIVITY, SET_VOLUME, SET_OFFSET, SET_COUNT };
 constexpr int     OFFSET_MAX       = 120;
 
 UiState       g_ui;
@@ -68,13 +70,25 @@ void setVolumeLevel(int level, bool save) {
 // 1 段上げる。いちばん上の次はミュートに戻る
 void stepVolume() { setVolumeLevel((g_ui.volumeLevel + 1) % VOLUME_LEVELS, true); }
 
+// ---------------------------------------------------------------- 難易度
+// ハイスコアは難易度ごとに分けて持つ
+const char* bestKey() { return g_game.difficulty() == DIFF_EASY ? "bestE" : "best"; }
+
+void useDifficulty(Difficulty d) {
+  if (g_game.difficulty() != d) g_game.setDifficulty(d);
+  g_ui.difficulty = d;
+  g_ui.bestScore  = g_prefs.getUInt(bestKey(), 0);
+}
+
 // ---------------------------------------------------------------- 設定の保存
 void loadSettings() {
   g_prefs.begin("xmas", false);
   g_ui.sensitivity = g_prefs.getUChar("sens", 1) % 3;
   g_ui.volumeLevel = g_prefs.getUChar("vol6", 3) % VOLUME_LEVELS;
   g_ui.offsetMs    = constrain((int)g_prefs.getShort("ofs", 0), -OFFSET_MAX, OFFSET_MAX);
-  g_ui.bestScore   = g_prefs.getUInt("best", 0);
+  g_ui.difficulty  = g_prefs.getUChar("diff", DIFF_NORMAL) % DIFF_COUNT;
+  g_game.setDifficulty((Difficulty)g_ui.difficulty);
+  g_ui.bestScore   = g_prefs.getUInt(bestKey(), 0);
   g_shake.setSensitivity(g_ui.sensitivity);
 }
 
@@ -82,6 +96,7 @@ void saveSettings() {
   g_prefs.putUChar("sens", g_ui.sensitivity);
   g_prefs.putUChar("vol6", g_ui.volumeLevel);
   g_prefs.putShort("ofs", g_ui.offsetMs);
+  g_prefs.putUChar("diff", g_ui.difficulty);
 }
 
 // ---------------------------------------------------------------- 場面
@@ -104,6 +119,8 @@ void startLinkedGame(const phonelink::Command& cmd) {
   g_ui.newBest         = false;
   g_ui.linkMode        = true;
   g_linkOffsetMs       = cmd.inputOffsetMs;
+  useDifficulty((cmd.flags & phonelink::START_FLAG_EASY) ? DIFF_EASY : DIFF_NORMAL);
+  g_game.reset();
   M5.Speaker.stop();
   // songMsAt() は音の遅れぶんを引くので、その分だけ早い時刻を基準にする
   g_ui.startUs   = cmd.songZeroUs - (uint32_t)(ui::AUDIO_LATENCY_MS * 1000.0f);
@@ -120,7 +137,7 @@ void finishGame() {
   if (score > g_ui.bestScore) {
     g_ui.bestScore = score;
     g_ui.newBest   = true;
-    g_prefs.putUInt("best", score);
+    g_prefs.putUInt(bestKey(), score);
   }
   Serial.printf("[result] score=%lu rank=%c P=%d G=%d g=%d M=%d maxCombo=%d\n", (unsigned long)score,
                 g_game.rank(), g_game.count(J_PERFECT), g_game.count(J_GREAT), g_game.count(J_GOOD),
@@ -156,20 +173,24 @@ void handleButtons() {
     case SCENE_SETTINGS:
       if (M5.BtnA.wasClicked()) {
         switch (g_ui.settingsItem) {
-          case 0:
+          case SET_DIFFICULTY:
+            useDifficulty(g_ui.difficulty == DIFF_EASY ? DIFF_NORMAL : DIFF_EASY);
+            playBell();
+            break;
+          case SET_SENSITIVITY:
             g_ui.sensitivity = (g_ui.sensitivity + 1) % 3;
             g_shake.setSensitivity(g_ui.sensitivity);
             break;
-          case 1:
+          case SET_VOLUME:
             stepVolume();
             break;
-          case 2:
+          case SET_OFFSET:
             g_ui.offsetMs += OFFSET_STEP;
             if (g_ui.offsetMs > OFFSET_MAX) g_ui.offsetMs = -OFFSET_MAX;
             break;
         }
       }
-      if (M5.BtnB.wasClicked()) g_ui.settingsItem = (g_ui.settingsItem + 1) % 3;
+      if (M5.BtnB.wasClicked()) g_ui.settingsItem = (g_ui.settingsItem + 1) % SET_COUNT;
       if (M5.BtnB.wasHold()) {
         saveSettings();
         g_ui.scene = SCENE_TITLE;

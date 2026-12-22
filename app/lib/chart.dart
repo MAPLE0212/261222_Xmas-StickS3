@@ -6,6 +6,16 @@ import 'package:flutter/services.dart';
 
 enum NoteType { tap, strong, hold }
 
+/// 難易度。譜面は assets/chart.json (ふつう) と assets/chart_easy.json (やさしい)
+enum Difficulty {
+  normal('ふつう', 'assets/chart.json'),
+  easy('やさしい', 'assets/chart_easy.json');
+
+  const Difficulty(this.label, this.asset);
+  final String label;
+  final String asset;
+}
+
 class ChartNote {
   ChartNote(this.t, this.end, this.type, this.holdNeed);
   final double t; // 曲頭からの ms
@@ -30,6 +40,7 @@ class Chart {
     required this.winPerfect,
     required this.winGreat,
     required this.winGood,
+    required this.strongCap,
     required this.notes,
     required this.syllables,
   });
@@ -40,13 +51,14 @@ class Chart {
   final double winPerfect;
   final double winGreat;
   final double winGood;
+  final bool strongCap; // 強振りノーツを弱く振ったら GOOD どまり
   final List<ChartNote> notes;
   final List<Syllable> syllables;
 
   double get lengthMs => totalTicks * tickMs;
 
-  static Future<Chart> load() async {
-    final j = jsonDecode(await rootBundle.loadString('assets/chart.json')) as Map<String, dynamic>;
+  static Future<Chart> load([Difficulty d = Difficulty.normal]) async {
+    final j = jsonDecode(await rootBundle.loadString(d.asset)) as Map<String, dynamic>;
     final w = j['windows'] as Map<String, dynamic>;
     return Chart(
       tickMs: (j['tickMs'] as num).toDouble(),
@@ -55,6 +67,7 @@ class Chart {
       winPerfect: (w['perfect'] as num).toDouble(),
       winGreat: (w['great'] as num).toDouble(),
       winGood: (w['good'] as num).toDouble(),
+      strongCap: j['strongCap'] as bool? ?? true,
       notes: [
         for (final n in j['notes'] as List)
           ChartNote(

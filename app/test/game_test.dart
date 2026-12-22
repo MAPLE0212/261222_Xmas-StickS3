@@ -73,4 +73,22 @@ void main() {
     final before = view.frame(step: step - 3, game: g, nowMs: 0);
     expect(before, contains('【　】・・●'));
   });
+
+  test('やさしい: ノーツは 90 個、連打なし、判定が広く、強振りは弱く振っても PERFECT', () async {
+    final easy = await Chart.load(Difficulty.easy);
+    expect(easy.notes.length, 90);
+    expect(easy.syllables.length, chart.syllables.length);
+    final taps = easy.notes.where((n) => n.type != NoteType.hold).toList();
+    for (var i = 1; i < taps.length; i++) {
+      expect(taps[i].t - taps[i - 1].t, greaterThanOrEqualTo(easy.tickMs * 2 - 1));
+    }
+    expect(easy.winGood, greaterThan(chart.winGood));
+    expect(easy.strongCap, isFalse);
+
+    final g = Game(easy);
+    final strong = easy.notes.lastWhere((n) => n.type == NoteType.strong);
+    g.update(strong.t - 300, 0);
+    g.onShake(strong.t + 60, false, 0); // 60ms ずれ・弱く振った
+    expect(g.lastEvent!.judge, Judge.perfect);
+  });
 }

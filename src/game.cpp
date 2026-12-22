@@ -27,13 +27,41 @@ const char* const CHART =
   "O.oooo|o.o.o.|O.oooo|o.o.o.|O.oooo|o.o.oo|o.o.o.|H-----|"
   "------|O.....|";
 
+// やさしい: 8分音符の連打をなくし、拍の頭を中心にした半分くらいの密度。
+// シャカシャカの直後のノーツは外し、強振りは最後の 1 つだけ (弱く振っても OK)。
+// 一番近いノーツどうしでも 2 ティック (約 417ms) 空くので、広い判定でも取り合わない。
+const char* const CHART_EASY =
+  // イントロ (0-3)
+  "......|......|o.....|o...o.|"
+  // 1番 (4-11)
+  "o...o.|o...o.|o...o.|o...o.|o...o.|o...o.|o.o.o.|o.....|"
+  // サビ1 (12-19)
+  "o.o.o.|H---..|o.o.o.|H---..|o...o.|o...o.|o.o.o.|o.....|"
+  // 2番 (20-27)
+  "o...o.|o.o.o.|o...o.|o.o.o.|o...o.|o...o.|o.o.o.|o.....|"
+  // サビ2 (28-35)
+  "o.o.o.|H---..|o.o.o.|H---..|o.o.o.|o...o.|o.o.o.|o.....|"
+  // 転調のつなぎ (36)
+  "H---..|"
+  // ラスト (37-46)
+  "o...o.|o.o.o.|o...o.|o.o.o.|o...o.|o...o.|o.o.o.|H-----|"
+  "------|O.....|";
+
 constexpr float HOLD_START_EARLY = 90.0f;  // HOLD はこれだけ早く振り始めてもよい
 constexpr float HOLD_END_MARGIN  = 60.0f;  // 終わりの直後のノーツと取り合わない
 
 }  // namespace
 
+void Game::setDifficulty(Difficulty d) {
+  diff_  = d < DIFF_COUNT ? d : DIFF_NORMAL;
+  rules_ = diff_ == DIFF_EASY ? RULES_EASY : RULES_NORMAL;
+  buildChart();
+  reset();
+}
+
 void Game::buildChart() {
   notes_.clear();
+  const char* chart = diff_ == DIFF_EASY ? CHART_EASY : CHART;
   int tick = 0;
   int holdStart = -1;
   auto closeHold = [&](int endTick) {
@@ -43,12 +71,12 @@ void Game::buildChart() {
     n.tMs      = music::tickToMs(holdStart);
     n.endMs    = music::tickToMs(endTick);
     int len    = endTick - holdStart;
-    n.holdNeed = (uint8_t)ceilf(len * 0.75f);
+    n.holdNeed = (uint8_t)ceilf(len * rules_.holdRatio);
     notes_.push_back(n);
     holdStart = -1;
   };
 
-  for (const char* p = CHART; *p; ++p) {
+  for (const char* p = chart; *p; ++p) {
     char c = *p;
     if (c == '|') continue;
     if (c != '-') closeHold(tick);
@@ -104,7 +132,7 @@ void Game::update(float songMs, uint32_t nowMs) {
   activeHold_ = -1;
   for (int i = next_; i < (int)notes_.size(); ++i) {
     Note& n = notes_[i];
-    if (n.tMs - WIN_GOOD - HOLD_START_EARLY > songMs) break;   // まだ先
+    if (n.tMs - rules_.good - HOLD_START_EARLY > songMs) break;   // まだ先
     if (n.judge != J_NONE) continue;
 
     if (n.type == NOTE_HOLD) {
@@ -115,7 +143,7 @@ void Game::update(float songMs, uint32_t nowMs) {
       } else if (songMs >= n.tMs - HOLD_START_EARLY) {
         activeHold_ = i;
       }
-    } else if (songMs > n.tMs + WIN_GOOD) {
+    } else if (songMs > n.tMs + rules_.good) {
       apply(n, J_MISS, false, false, nowMs);
     }
   }
@@ -125,24 +153,24 @@ void Game::update(float songMs, uint32_t nowMs) {
 bool Game::onShake(float songMs, bool strong, uint32_t nowMs) {
   // いちばん近い、まだ取っていない普通/強振りノーツ
   int   best   = -1;
-  float bestDt = WIN_GOOD + 1;
+  float bestDt = rules_.good + 1;
   for (int i = next_; i < (int)notes_.size(); ++i) {
     const Note& n = notes_[i];
-    if (n.tMs - WIN_GOOD > songMs) break;
+    if (n.tMs - rules_.good > songMs) break;
     if (n.judge != J_NONE || n.type == NOTE_HOLD) continue;
     float dt = fabsf(songMs - n.tMs);
-    if (dt <= WIN_GOOD && dt < bestDt) {
+    if (dt <= rules_.good && dt < bestDt) {
       best   = i;
       bestDt = dt;
     }
   }
   if (best >= 0) {
     Note& n = notes_[best];
-    Judge j = bestDt <= WIN_PERFECT ? J_PERFECT : bestDt <= WIN_GREAT ? J_GREAT : J_GOOD;
+    Judge j = bestDt <= rules_.perfect ? J_PERFECT : bestDt <= rules_.great ? J_GREAT : J_GOOD;
     bool  strongHit = false;
     if (n.type == NOTE_STRONG) {
       if (strong) strongHit = true;
-      else j = J_GOOD;   // 強振りノーツを弱く振ったら GOOD どまり
+      else if (rules_.strongCap) j = J_GOOD;   // 強振りノーツを弱く振ったら GOOD どまり
     }
     apply(n, j, strongHit, false, nowMs);
     return true;

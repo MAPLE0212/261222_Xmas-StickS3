@@ -51,8 +51,10 @@ static bool writeChart(const char* path, const Game& game) {
   if (!f) return false;
   fprintf(f, "{\n  \"tickMs\": %.6f,\n  \"ticksPerBar\": %d,\n  \"totalTicks\": %d,\n", music::TICK_MS,
           music::TICKS_PER_BAR, music::TOTAL_TICKS);
-  fprintf(f, "  \"windows\": {\"perfect\": %.1f, \"great\": %.1f, \"good\": %.1f},\n", WIN_PERFECT, WIN_GREAT,
-          WIN_GOOD);
+  const Rules& r = game.rules();
+  fprintf(f, "  \"difficulty\": \"%s\",\n", game.difficulty() == DIFF_EASY ? "easy" : "normal");
+  fprintf(f, "  \"windows\": {\"perfect\": %.1f, \"great\": %.1f, \"good\": %.1f},\n", r.perfect, r.great, r.good);
+  fprintf(f, "  \"strongCap\": %s,\n", r.strongCap ? "true" : "false");
   fprintf(f, "  \"notes\": [\n");
   const auto& notes = game.notes();
   for (size_t i = 0; i < notes.size(); ++i) {
@@ -81,14 +83,18 @@ int main(int argc, char** argv) {
     return 1;
   }
   Game game;
-  game.buildChart();
+  game.setDifficulty(DIFF_NORMAL);
+  Game easy;
+  easy.setDifficulty(DIFF_EASY);
   std::string wav = std::string(outDir) + "/song.wav";
   std::string js  = std::string(outDir) + "/chart.json";
-  if (!writeWav(wav.c_str()) || !writeChart(js.c_str(), game)) {
+  std::string jsE = std::string(outDir) + "/chart_easy.json";
+  if (!writeWav(wav.c_str()) || !writeChart(js.c_str(), game) || !writeChart(jsE.c_str(), easy)) {
     fprintf(stderr, "write failed\n");
     return 1;
   }
-  printf("song.wav: %zu samples (%.1f s) @ %d Hz\nchart.json: %d notes, %d syllables\n", music::pcmLength(),
-         music::lengthMs() / 1000.0f, music::SAMPLE_RATE, game.totalNotes(), music::syllableCount());
+  printf("song.wav: %zu samples (%.1f s) @ %d Hz\nchart.json: %d notes / chart_easy.json: %d notes, %d syllables\n",
+         music::pcmLength(), music::lengthMs() / 1000.0f, music::SAMPLE_RATE, game.totalNotes(), easy.totalNotes(),
+         music::syllableCount());
   return 0;
 }

@@ -2,7 +2,9 @@
   "tickMs": 208.333328,
   "ticksPerBar": 6,
   "totalTicks": 282,
+  "difficulty": "normal",
   "windows": {"perfect": 45.0, "great": 90.0, "good": 140.0},
+  "strongCap": true,
   "notes": [
     {"t": 2500.000, "end": 2500.000, "type": "tap", "holdNeed": 0},
     {"t": 3750.000, "end": 3750.000, "type": "tap", "holdNeed": 0},

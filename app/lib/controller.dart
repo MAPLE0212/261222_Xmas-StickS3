@@ -22,20 +22,26 @@ enum Phase { idle, starting, playing, result }
 ///   - StickS3 で鳴らすとき: 少し先の時刻に決めて StickS3 に予約する
 /// StickS3 にもその時刻を送るので、StickS3 の画面と判定もスマホとそろう。
 class GameController extends ChangeNotifier {
-  GameController(this.chart, this.stick, this.g2)
-      : game = Game(chart),
-        view = GlassesView(chart) {
+  GameController(this.charts, this.stick, this.g2)
+      : game = Game(charts[Difficulty.normal]!),
+        view = GlassesView(charts[Difficulty.normal]!) {
     _subs.add(stick.shakes.listen(_onStickShake));
     _subs.add(stick.onsets.listen((us) => _flash(us)));
     _subs.add(g2.input.listen(_onGlassesInput));
     g2.addListener(_onG2Changed);
   }
 
-  final Chart chart;
+  final Map<Difficulty, Chart> charts;
   final StickLink stick;
   final G2Link g2;
-  final Game game;
-  final GlassesView view;
+  Game game;
+  GlassesView view;
+  Difficulty difficulty = Difficulty.normal;
+  Chart get chart => charts[difficulty]!;
+
+  /// 難易度ごとのハイスコア
+  final Map<Difficulty, int> best = {};
+  bool newBest = false;
   final SongPlayer player = SongPlayer();
   final List<StreamSubscription> _subs = [];
 
@@ -65,6 +71,10 @@ class GameController extends ChangeNotifier {
     audioLatencyMs = p.getInt('audioLatencyMs') ?? 0;
     displayOffsetMs = p.getInt('displayOffsetMs') ?? 0;
     musicSource = MusicSource.values[p.getInt('musicSource') ?? 0];
+    for (final d in Difficulty.values) {
+      best[d] = p.getInt('best.${d.name}') ?? 0;
+    }
+    _useDifficulty(Difficulty.values[(p.getInt('difficulty') ?? 0).clamp(0, Difficulty.values.length - 1)]);
     await player.load();
     notifyListeners();
   }
@@ -75,6 +85,7 @@ class GameController extends ChangeNotifier {
     await p.setInt('audioLatencyMs', audioLatencyMs);
     await p.setInt('displayOffsetMs', displayOffsetMs);
     await p.setInt('musicSource', musicSource.index);
+    await p.setInt('difficulty', difficulty.index);
   }
 
   void setSettings({int? input, int? audio, int? display, MusicSource? source}) {
@@ -86,12 +97,37 @@ class GameController extends ChangeNotifier {
     unawaited(saveSettings());
   }
 
+  /// 難易度を変える (遊んでいないときだけ)
+  void setDifficulty(Difficulty d) {
+    if (phase == Phase.starting || phase == Phase.playing || d == difficulty) return;
+    _useDifficulty(d);
+    if (phase == Phase.result) phase = Phase.idle;
+    notifyListeners();
+    unawaited(saveSettings());
+    unawaited(_showIdle());
+  }
+
+  /// 結果画面を閉じてタイトルへ
+  void dismissResult() {
+    if (phase != Phase.result) return;
+    phase = Phase.idle;
+    notifyListeners();
+    unawaited(_showIdle());
+  }
+
+  void _useDifficulty(Difficulty d) {
+    difficulty = d;
+    game = Game(chart);
+    view = GlassesView(chart);
+  }
+
   bool get canUseStickMusic => stick.state == StickState.connected && stick.synced;
 
   // ---------------------------------------------------------------- 進行
   Future<void> start() async {
     if (phase == Phase.starting || phase == Phase.playing) return;
     phase = Phase.starting;
+    newBest = false;
     notifyListeners();
     game.reset();
 
@@ -107,6 +143,7 @@ class GameController extends ChangeNotifier {
         songZeroPhoneUs: _songZeroUs,
         inputOffsetMs: inputOffsetMs,
         stickMusic: useStickMusic,
+        easy: difficulty == Difficulty.easy,
       );
     }
     phase = Phase.playing;
@@ -139,6 +176,12 @@ class GameController extends ChangeNotifier {
     _ticker?.cancel();
     _glassesLoop = false;
     await player.stop();
+    if (game.score > (best[difficulty] ?? 0)) {
+      best[difficulty] = game.score;
+      newBest = true;
+      final p = await SharedPreferences.getInstance();
+      await p.setInt('best.${difficulty.name}', game.score);
+    }
     phase = Phase.result;
     notifyListeners();
     await _showResult();
@@ -209,7 +252,7 @@ class GameController extends ChangeNotifier {
     final stickText = stick.state == StickState.connected ? 'StickS3 接続中' : 'StickS3 未接続 (スマホをタップでも遊べる)';
     await _showWhenFree(view.message(
       '♪ Xmas シャンシャン',
-      '振ってシャンシャン！\n$stickText\n\nリングをタップでスタート',
+      '振ってシャンシャン！  むずかしさ: ${difficulty.label}\n$stickText\n\nリングをタップでスタート',
     ));
   }
 

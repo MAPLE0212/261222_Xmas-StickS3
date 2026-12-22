@@ -168,20 +168,28 @@ void drawTitle(uint32_t nowMs) {
   if ((nowMs / 500) % 2 == 0) textJa("A: スタート", W / 2, 200, C_GOLD);
   textJa("B: せってい", W / 2, 220, C_TEXT_DIM);
   char buf[24];
-  snprintf(buf, sizeof(buf), "BEST %lu", (unsigned long)g_state->bestScore);
-  text(buf, W / 2, 236, C_DIM, &fonts::Font0, bottom_center);
+  if (g_state->difficulty == 1) {
+    // やさしいときは、いちばん下にそれとわかるように出す (ハイスコアも別)
+    snprintf(buf, sizeof(buf), "やさしい BEST %lu", (unsigned long)g_state->bestScore);
+    textJa(buf, W / 2, 234, C_GREEN_HI, middle_center, 0.75f);
+  } else {
+    snprintf(buf, sizeof(buf), "BEST %lu", (unsigned long)g_state->bestScore);
+    text(buf, W / 2, 236, C_DIM, &fonts::Font0, bottom_center);
+  }
 }
 
 void drawSettings(uint32_t nowMs) {
   textJa("せってい", W / 2, 14, C_GOLD);
   static const char* SENS[] = {"にぶい", "ふつう", "びんかん"};
-  char lines[3][32];
-  snprintf(lines[0], 32, "感度: %s", SENS[g_state->sensitivity]);
-  if (g_state->volumeLevel == 0) snprintf(lines[1], 32, "音量: ミュート");
-  else snprintf(lines[1], 32, "音量: %d/%d", g_state->volumeLevel, VOLUME_LEVELS - 1);
-  snprintf(lines[2], 32, "ずれ: %+dms", g_state->offsetMs);
-  for (int i = 0; i < 3; ++i) {
-    int  y   = 46 + i * 26;
+  // 並びは main.cpp の SettingItem と同じ
+  char lines[4][32];
+  snprintf(lines[0], 32, "むずかしさ: %s", g_state->difficulty == 1 ? "やさしい" : "ふつう");
+  snprintf(lines[1], 32, "感度: %s", SENS[g_state->sensitivity]);
+  if (g_state->volumeLevel == 0) snprintf(lines[2], 32, "音量: ミュート");
+  else snprintf(lines[2], 32, "音量: %d/%d", g_state->volumeLevel, VOLUME_LEVELS - 1);
+  snprintf(lines[3], 32, "ずれ: %+dms", g_state->offsetMs);
+  for (int i = 0; i < 4; ++i) {
+    int  y   = 38 + i * 23;
     bool sel = g_state->settingsItem == i;
     if (sel) canvas.fillRoundRect(4, y - 11, W - 8, 22, 5, C_LANE_EDGE);
     textJa(lines[i], 10, y, sel ? C_WHITE : C_TEXT_DIM, middle_left);

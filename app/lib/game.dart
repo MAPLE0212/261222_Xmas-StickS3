@@ -123,7 +123,7 @@ class Game {
       if (s.note.type == NoteType.strong) {
         if (strong) {
           strongHit = true;
-        } else {
+        } else if (chart.strongCap) {
           j = Judge.good;
         }
       }
