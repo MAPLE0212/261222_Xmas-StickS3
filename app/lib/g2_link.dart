@@ -77,14 +77,23 @@ class G2Link extends ChangeNotifier {
     await _sdk.scan();
   }
 
-  Future<void> connect(String sn) async {
-    await _sdk.stopScan();
+  /// 左右両方が見えているか (SDK は両方そろわないと deviceNotSeen で失敗する)
+  bool hasBothSides(String sn) {
     final sides = discovered[sn] ?? const {};
-    final both = sides['left'] != null && sides['right'] != null;
+    return sides['left'] != null && sides['right'] != null;
+  }
+
+  Future<void> connect(String sn) async {
+    if (!hasBothSides(sn)) {
+      _setStatus('$sn は片側しか見えていない。Even アプリを終了して、もう一度「探す」');
+      return;
+    }
+    await _sdk.stopScan();
+    final sides = discovered[sn]!;
     connectedSn = sn;
     _setStatus('$sn に接続しています…');
-    // iOS は左右両方そろっているか、どちらも渡さないかのどちらか
-    await _sdk.connectG2(sn: sn, left: both ? sides['left'] : null, right: both ? sides['right'] : null);
+    // iOS は左右両方を渡す (片側だけは受け付けない)
+    await _sdk.connectG2(sn: sn, left: sides['left'], right: sides['right']);
   }
 
   Future<void> disconnect() async {
@@ -100,7 +109,13 @@ class G2Link extends ChangeNotifier {
         for (final d in e.devices) {
           m[d.side] = d;
         }
-        _setStatus('見つかった: ${discovered.keys.join(", ")}');
+        final missing = [
+          if (m['left'] == null) '左',
+          if (m['right'] == null) '右',
+        ];
+        _setStatus(missing.isEmpty
+            ? '見つかった: $sn (左右そろった。押すと接続)'
+            : '見つかった: $sn (${missing.join("・")}がまだ見えない。Even アプリとつながっているかも)');
       case 'g2':
         if (e.side != null) return; // 左右それぞれの途中経過は見ない
         final phase = e.phase ?? '';

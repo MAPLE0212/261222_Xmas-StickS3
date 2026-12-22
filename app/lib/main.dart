@@ -101,7 +101,11 @@ class _G2Card extends StatelessWidget {
             if (!g2.ready)
               Wrap(spacing: 8, children: [
                 for (final sn in g2.discovered.keys)
-                  ActionChip(label: Text('$sn (${g2.discovered[sn]!.keys.join("/")})'), onPressed: () => g2.connect(sn)),
+                  ActionChip(
+                    avatar: Icon(g2.hasBothSides(sn) ? Icons.link : Icons.hourglass_empty, size: 18),
+                    label: Text('$sn (${g2.hasBothSides(sn) ? "左右OK" : g2.discovered[sn]!.keys.map((k) => k == "left" ? "左だけ" : "右だけ").join()})'),
+                    onPressed: () => g2.connect(sn),
+                  ),
               ]),
           ],
         ),
