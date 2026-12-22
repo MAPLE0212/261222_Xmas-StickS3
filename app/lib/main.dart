@@ -139,7 +139,8 @@ class _StickCard extends StatelessWidget {
     return Card(
       child: Padding(
         padding: const EdgeInsets.all(12),
-        child: Row(children: [
+        child: Column(children: [
+          Row(children: [
           Icon(Icons.notifications_active, color: connected ? _gold : Colors.grey),
           const SizedBox(width: 8),
           Expanded(
@@ -151,6 +152,25 @@ class _StickCard extends StatelessWidget {
           if (stick.state == StickState.idle)
             FilledButton.tonal(onPressed: stick.scanAndConnect, child: const Text('接続')),
           if (connected) TextButton(onPressed: stick.disconnect, child: const Text('切断')),
+          ]),
+          if (connected && stick.volumeLevel != null)
+            Row(children: [
+              Icon(stick.volumeLevel == 0 ? Icons.volume_off : Icons.volume_up, size: 20),
+              Expanded(
+                child: Slider(
+                  value: stick.volumeLevel!.toDouble(),
+                  max: (stick.volumeLevels - 1).toDouble(),
+                  divisions: stick.volumeLevels - 1,
+                  label: stick.volumeLevel == 0 ? 'ミュート' : '${stick.volumeLevel}',
+                  onChanged: (v) => stick.setVolume(v.round()),
+                ),
+              ),
+              SizedBox(
+                width: 64,
+                child: Text(stick.volumeLevel == 0 ? 'ミュート' : '音量 ${stick.volumeLevel}',
+                    style: const TextStyle(fontSize: 12)),
+              ),
+            ]),
         ]),
       ),
     );

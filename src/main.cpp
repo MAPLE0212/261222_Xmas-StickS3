@@ -20,7 +20,8 @@
 namespace {
 
 constexpr int     DISPLAY_ROTATION = 0;       // 縦向き。上下が逆なら 2 にする
-constexpr uint8_t VOLUMES[3]       = {90, 140, 185};   // バッテリーだけのときは 75% (191) 未満にする
+// 0 はミュート。バッテリーだけのときは 75% (191) 未満にする
+constexpr uint8_t VOLUMES[VOLUME_LEVELS] = {0, 60, 95, 130, 160, 185};
 constexpr uint8_t MUSIC_CH         = 0;
 constexpr uint8_t BELL_CH_FIRST    = 1;       // 1..4 を順番に使う (重なっても切れない)
 constexpr uint8_t BELL_CH_COUNT    = 4;
@@ -54,11 +55,24 @@ void playBell() {
 
 void applyVolume() { M5.Speaker.setVolume(VOLUMES[g_ui.volumeLevel]); }
 
+// 音量を変えて、画面に少し出し、鈴で聞かせる (ミュートなら鳴らさない)
+void setVolumeLevel(int level, bool save) {
+  g_ui.volumeLevel   = constrain(level, 0, VOLUME_LEVELS - 1);
+  g_ui.volumeShownMs = millis();
+  applyVolume();
+  if (g_ui.scene != SCENE_PLAY && g_ui.volumeLevel > 0) playBell();
+  if (save) g_prefs.putUChar("vol6", g_ui.volumeLevel);
+  phonelink::sendVolume(g_ui.volumeLevel, VOLUME_LEVELS);
+}
+
+// 1 段上げる。いちばん上の次はミュートに戻る
+void stepVolume() { setVolumeLevel((g_ui.volumeLevel + 1) % VOLUME_LEVELS, true); }
+
 // ---------------------------------------------------------------- 設定の保存
 void loadSettings() {
   g_prefs.begin("xmas", false);
   g_ui.sensitivity = g_prefs.getUChar("sens", 1) % 3;
-  g_ui.volumeLevel = g_prefs.getUChar("vol", 1) % 3;
+  g_ui.volumeLevel = g_prefs.getUChar("vol6", 3) % VOLUME_LEVELS;
   g_ui.offsetMs    = constrain((int)g_prefs.getShort("ofs", 0), -OFFSET_MAX, OFFSET_MAX);
   g_ui.bestScore   = g_prefs.getUInt("best", 0);
   g_shake.setSensitivity(g_ui.sensitivity);
@@ -66,7 +80,7 @@ void loadSettings() {
 
 void saveSettings() {
   g_prefs.putUChar("sens", g_ui.sensitivity);
-  g_prefs.putUChar("vol", g_ui.volumeLevel);
+  g_prefs.putUChar("vol6", g_ui.volumeLevel);
   g_prefs.putShort("ofs", g_ui.offsetMs);
 }
 
@@ -147,9 +161,7 @@ void handleButtons() {
             g_shake.setSensitivity(g_ui.sensitivity);
             break;
           case 1:
-            g_ui.volumeLevel = (g_ui.volumeLevel + 1) % 3;
-            applyVolume();
-            playBell();
+            stepVolume();
             break;
           case 2:
             g_ui.offsetMs += OFFSET_STEP;
@@ -172,6 +184,7 @@ void handleButtons() {
         judgeShake(ui::songMsAt(g_ui, us), false);
         phonelink::sendShake(us, 0, false);
       }
+      if (M5.BtnB.wasClicked()) stepVolume();   // プレイ中に音量を変える
       if (M5.BtnB.wasHold()) quitToTitle();
       break;
 
@@ -214,6 +227,10 @@ void handleLink() {
   while (phonelink::poll(cmd)) {
     if (cmd.type == phonelink::CMD_START) startLinkedGame(cmd);
     else if (cmd.type == phonelink::CMD_STOP && g_ui.scene == SCENE_PLAY) quitToTitle();
+    else if (cmd.type == phonelink::CMD_VOLUME) {
+      if (cmd.flags == phonelink::VOLUME_QUERY) phonelink::sendVolume(g_ui.volumeLevel, VOLUME_LEVELS);
+      else setVolumeLevel(cmd.flags, true);
+    }
   }
 }
 

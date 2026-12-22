@@ -70,7 +70,7 @@ PERFECT!   12 COMBO   3400
 
 ### BLE プロトコル
 
-`src/phonelink.h` に書いてある（PING / START / STOP と PONG / SHAKE / ONSET）。
+`src/phonelink.h` に書いてある（PING / START / STOP / VOLUME と PONG / SHAKE / ONSET / VOLUME）。
 
 ### 曲と譜面の書き出し
 
@@ -109,6 +109,7 @@ pio device monitor
 ```
 
 - A ボタン: スタート（プレイ中は振らずに「シャン」）/ B ボタン: 設定（感度・音量・ずれ）/ B 長押し: もどる
+- 音量は 6 段階（0 = ミュート）。設定画面の A、プレイ中の B、スマホアプリの StickS3 欄のスライダーで変えられる（StickS3 に保存）
 - スマホアプリとつながると、タイトルに「スマホと接続中」と出て、スタートはスマホから受ける
 
 ### StickS3 単体版 (`standalone/`)

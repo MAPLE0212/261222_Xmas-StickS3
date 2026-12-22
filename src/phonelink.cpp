@@ -64,6 +64,8 @@ class CmdCallbacks : public NimBLECharacteristicCallbacks {
       cmd.songZeroUs    = rd32(d + 1);
       cmd.inputOffsetMs = rd16(d + 5);
       cmd.flags         = d[7];
+    } else if (cmd.type == CMD_VOLUME && n >= 2) {
+      cmd.flags = d[1];
     } else if (cmd.type != CMD_STOP) {
       return;
     }
@@ -119,6 +121,11 @@ void sendOnset(uint32_t onsetUs) {
   uint8_t b[5];
   b[0] = EVT_ONSET;
   wr32(b + 1, onsetUs);
+  notify(b, sizeof(b));
+}
+
+void sendVolume(uint8_t level, uint8_t levels) {
+  uint8_t b[3] = {EVT_VOLUME, level, levels};
   notify(b, sizeof(b));
 }
 

@@ -16,8 +16,9 @@ final Guid kServiceUuid = Guid('7e1a0001-5a17-4c3b-9d2e-58ad1c0ffee0');
 final Guid kCmdUuid = Guid('7e1a0002-5a17-4c3b-9d2e-58ad1c0ffee0');
 final Guid kEvtUuid = Guid('7e1a0003-5a17-4c3b-9d2e-58ad1c0ffee0');
 
-const int _cmdPing = 0x01, _cmdStart = 0x02, _cmdStop = 0x03;
-const int _evtPong = 0x81, _evtShake = 0x82, _evtOnset = 0x83;
+const int _cmdPing = 0x01, _cmdStart = 0x02, _cmdStop = 0x03, _cmdVolume = 0x04;
+const int _evtPong = 0x81, _evtShake = 0x82, _evtOnset = 0x83, _evtVolume = 0x84;
+const int _volumeQuery = 0xFF;
 const int startFlagStickMusic = 0x01;
 
 enum StickState { idle, scanning, connecting, connected }
@@ -59,6 +60,10 @@ class StickLink extends ChangeNotifier {
   BluetoothCharacteristic? _cmd;
   StreamSubscription? _scanSub, _connSub, _evtSub;
   Timer? _pingTimer;
+
+  /// StickS3 の音量 (0 = ミュート)。StickS3 から教えてもらうまでは null
+  int? volumeLevel;
+  int volumeLevels = 6;
   int _pingSeq = 0;
   final Map<int, int> _pingSent = {};
   final List<_SyncSample> _samples = [];
@@ -119,8 +124,10 @@ class StickLink extends ChangeNotifier {
     _ref = null;
     bestRttUs = null;
     _pingsSinceConnect = 0;
+    volumeLevel = null;
     _schedulePing();
     notifyListeners();
+    unawaited(_queryVolume());
   }
 
   void _onDisconnected() {
@@ -209,6 +216,20 @@ class StickLink extends ChangeNotifier {
     await _cmd?.write(Uint8List.fromList([_cmdStop]), withoutResponse: false);
   }
 
+  /// StickS3 の音量を変える (0 = ミュート .. volumeLevels-1)。StickS3 側に保存される
+  Future<void> setVolume(int level) async {
+    final lv = level.clamp(0, volumeLevels - 1);
+    volumeLevel = lv;
+    notifyListeners();
+    await _cmd?.write(Uint8List.fromList([_cmdVolume, lv]), withoutResponse: false);
+  }
+
+  Future<void> _queryVolume() async {
+    try {
+      await _cmd?.write(Uint8List.fromList([_cmdVolume, _volumeQuery]), withoutResponse: false);
+    } catch (_) {}
+  }
+
   void _onEvent(List<int> v) {
     if (v.isEmpty) return;
     final d = ByteData.sublistView(Uint8List.fromList(v));
@@ -225,6 +246,12 @@ class StickLink extends ChangeNotifier {
         }
       case _evtOnset:
         if (v.length >= 5) _onsets.add(stickToPhoneUs(d.getUint32(1, Endian.little)));
+      case _evtVolume:
+        if (v.length >= 3) {
+          volumeLevel = v[1];
+          volumeLevels = v[2];
+          notifyListeners();
+        }
     }
   }
 

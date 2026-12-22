@@ -175,10 +175,10 @@ void drawTitle(uint32_t nowMs) {
 void drawSettings(uint32_t nowMs) {
   textJa("せってい", W / 2, 14, C_GOLD);
   static const char* SENS[] = {"にぶい", "ふつう", "びんかん"};
-  static const char* VOL[]  = {"小", "中", "大"};
   char lines[3][32];
   snprintf(lines[0], 32, "感度: %s", SENS[g_state->sensitivity]);
-  snprintf(lines[1], 32, "音量: %s", VOL[g_state->volumeLevel]);
+  if (g_state->volumeLevel == 0) snprintf(lines[1], 32, "音量: ミュート");
+  else snprintf(lines[1], 32, "音量: %d/%d", g_state->volumeLevel, VOLUME_LEVELS - 1);
   snprintf(lines[2], 32, "ずれ: %+dms", g_state->offsetMs);
   for (int i = 0; i < 3; ++i) {
     int  y   = 46 + i * 26;
@@ -436,6 +436,28 @@ void drawResult(uint32_t nowMs) {
   textJa("A: もどる", W / 2, 232, C_TEXT_DIM);
 }
 
+// 音量を変えたあと 1.2 秒だけ、上のほうに出す (設定画面は一覧に出ているので出さない)
+void drawVolumeOverlay(uint32_t nowMs) {
+  if (g_state->volumeShownMs == 0 || g_state->scene == SCENE_SETTINGS) return;
+  if (nowMs - g_state->volumeShownMs > 1200) return;
+  const int x = 8, y = 30, w = W - 16, h = 34;
+  canvas.fillRoundRect(x, y, w, h, 6, C_BG_TOP);
+  canvas.drawRoundRect(x, y, w, h, 6, C_GOLD);
+  int lv = g_state->volumeLevel;
+  if (lv == 0) {
+    textJa("音量: ミュート", W / 2, y + h / 2, C_WHITE);
+    return;
+  }
+  textJa("音量", x + 22, y + h / 2, C_WHITE);
+  const int bx = x + 44, bw = 12, gap = 3, maxLv = VOLUME_LEVELS - 1;
+  for (int i = 0; i < maxLv; ++i) {
+    int bh = 8 + i * 3;
+    int by = y + h - 7 - bh;
+    uint16_t c = i < lv ? C_GOLD : C_LANE;
+    canvas.fillRect(bx + i * (bw + gap), by, bw, bh, c);
+  }
+}
+
 void renderTask(void*) {
   uint32_t last = millis();
   for (;;) {
@@ -451,6 +473,7 @@ void renderTask(void*) {
       case SCENE_PLAY:     drawPlay(now); break;
       case SCENE_RESULT:   drawResult(now); break;
     }
+    drawVolumeOverlay(now);
     canvas.pushSprite(0, 0);
 
     uint32_t spent = millis() - now;

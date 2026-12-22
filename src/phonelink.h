@@ -27,9 +27,12 @@ namespace phonelink {
 constexpr uint8_t CMD_PING  = 0x01;
 constexpr uint8_t CMD_START = 0x02;
 constexpr uint8_t CMD_STOP  = 0x03;
+constexpr uint8_t CMD_VOLUME = 0x04;  // u8 level (0 = ミュート .. VOLUME_LEVELS-1)
 constexpr uint8_t EVT_PONG  = 0x81;
 constexpr uint8_t EVT_SHAKE = 0x82;
 constexpr uint8_t EVT_ONSET = 0x83;
+constexpr uint8_t EVT_VOLUME = 0x84;  // u8 level, u8 levels
+constexpr uint8_t VOLUME_QUERY = 0xFF; // CMD_VOLUME にこれを送ると、いまの音量を返す
 
 constexpr uint8_t START_FLAG_STICK_MUSIC = 0x01;
 
@@ -39,7 +42,7 @@ struct Command {
   uint32_t receivedUs;    // PING を受けた時刻
   uint32_t songZeroUs;    // START
   int16_t  inputOffsetMs; // START
-  uint8_t  flags;         // START
+  uint8_t  flags;         // START / VOLUME のときは音量の段階
 };
 
 #if XMAS_PHONE_LINK
@@ -52,6 +55,7 @@ bool poll(Command& out);
 void sendPong(uint32_t seq, uint32_t stickUs);
 void sendShake(uint32_t onsetUs, float peakG, bool strong);
 void sendOnset(uint32_t onsetUs);
+void sendVolume(uint8_t level, uint8_t levels);
 
 #else
 // StickS3 単体版 (standalone/) では BLE を入れない。呼び出し側はそのままで何もしない
@@ -61,6 +65,7 @@ inline bool poll(Command&) { return false; }
 inline void sendPong(uint32_t, uint32_t) {}
 inline void sendShake(uint32_t, float, bool) {}
 inline void sendOnset(uint32_t) {}
+inline void sendVolume(uint8_t, uint8_t) {}
 #endif
 
 }  // namespace phonelink
