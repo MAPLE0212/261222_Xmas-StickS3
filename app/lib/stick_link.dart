@@ -81,12 +81,28 @@ class StickLink extends ChangeNotifier {
       await FlutterBluePlus.adapterState.where((s) => s == BluetoothAdapterState.on).first.timeout(
             const Duration(seconds: 5),
           );
+      // 名前はスキャン応答で少し遅れて届く。最初の1件で決めると iOS が覚えている
+      // 昔の名前 (前に入っていたファームのもの) が出てしまうので、少しだけ名前を待つ
       final found = Completer<BluetoothDevice>();
+      BluetoothDevice? first;
+      Timer? wait;
       _scanSub = FlutterBluePlus.onScanResults.listen((results) {
         for (final r in results) {
-          if (!found.isCompleted) {
-            deviceName = r.advertisementData.advName.isNotEmpty ? r.advertisementData.advName : r.device.platformName;
+          if (found.isCompleted) return;
+          final name = r.advertisementData.advName;
+          if (name.isNotEmpty) {
+            wait?.cancel();
+            deviceName = name;
             found.complete(r.device);
+            return;
+          }
+          if (first == null) {
+            first = r.device;
+            wait = Timer(const Duration(milliseconds: 1500), () {
+              if (found.isCompleted) return;
+              deviceName = 'StickS3';
+              found.complete(first!);
+            });
           }
         }
       });
