@@ -96,7 +96,7 @@ class _G2Card extends StatelessWidget {
             ]),
             Text(g2.status, style: const TextStyle(fontSize: 12)),
             if (g2.pageActive)
-              Text('表示の往復 ${g2.rttMs.toStringAsFixed(0)} ms / 更新 ${g2.sent} 回',
+              Text('表示の往復 ${g2.rttMs.toStringAsFixed(0)} ms / 更新 ${g2.sent} 回 / 見送り ${g2.skipped} 回',
                   style: const TextStyle(fontSize: 12, color: Colors.white70)),
             if (!g2.ready)
               Wrap(spacing: 8, children: [

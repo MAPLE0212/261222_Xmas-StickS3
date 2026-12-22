@@ -40,6 +40,8 @@ class G2Link extends ChangeNotifier {
   /// updateText の往復時間 (ms) の移動平均
   double rttMs = 150;
   int sent = 0;
+  int skipped = 0; // SDK が heartbeat 中で送れなかった回数
+  int timeouts = 0;
 
   final _input = StreamController<String>.broadcast();
 
@@ -245,8 +247,25 @@ class G2Link extends ChangeNotifier {
       rttMs = rttMs * 0.8 + rtt * 0.2;
       _lastBytes = bytes;
       sent++;
-      if (sent % 10 == 0) notifyListeners();
+      if (status.startsWith('表示の更新に失敗')) {
+        _setStatus('眼鏡に表示中');
+      } else if (sent % 10 == 0) {
+        notifyListeners();
+      }
       return true;
+    } on PlatformException catch (e) {
+      // SDK は 5 秒ごとに眼鏡へ heartbeat を送っていて、その返事を待つ間は
+      // 次の命令を busy で断る。これは失敗ではないので、その回は送らずに次の回を待つ
+      if (e.code == 'busy') {
+        skipped++;
+        return false;
+      }
+      _setStatus('表示の更新に失敗: ${_reason(e.code)}');
+      return false;
+    } on TimeoutException {
+      timeouts++;
+      _setStatus('表示の更新に失敗: 眼鏡から 3 秒返事がない (電波が弱いかも)');
+      return false;
     } catch (e) {
       _setStatus('表示の更新に失敗: $e');
       return false;
@@ -254,6 +273,15 @@ class G2Link extends ChangeNotifier {
       _busy = false;
     }
   }
+
+  String _reason(String code) => switch (code) {
+        'notReady' => '眼鏡の画面が閉じている (眼鏡側で抜けたかも。もう一度接続)',
+        'disconnected' => '眼鏡との接続が切れた',
+        'transportFailed' => 'Bluetooth の送信に失敗',
+        'deviceRejected' => '眼鏡に断られた',
+        'invalidArguments' || 'invalidText' => '送った文字が受け付けられない',
+        _ => code,
+      };
 
   void _setStatus(String s) {
     status = s;
