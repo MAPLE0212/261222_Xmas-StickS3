@@ -92,6 +92,7 @@ class _G2Card extends StatelessWidget {
               const Text('Even G2', style: TextStyle(fontWeight: FontWeight.bold)),
               const Spacer(),
               if (g2.licensed && !g2.ready) FilledButton.tonal(onPressed: g2.scan, child: const Text('探す')),
+              if (g2.ready && !g2.pageActive) TextButton(onPressed: g2.openPage, child: const Text('画面を開く')),
               if (g2.ready) TextButton(onPressed: g2.disconnect, child: const Text('切断')),
             ]),
             Text(g2.status, style: const TextStyle(fontSize: 12)),

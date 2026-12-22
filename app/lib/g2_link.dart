@@ -58,10 +58,7 @@ class G2Link extends ChangeNotifier {
     String license;
     try {
       final manifest = await AssetManifest.loadFromAssetBundle(rootBundle);
-      final file = manifest
-          .listAssets()
-          .where((a) => a.startsWith('assets/licenses/') && a.endsWith('.json'))
-          .first;
+      final file = manifest.listAssets().where((a) => a.startsWith('assets/licenses/') && a.endsWith('.json')).first;
       license = await rootBundle.loadString(file);
     } catch (_) {
       _setStatus('ライセンス未設定 (assets/licenses/ に .json を置く)');
@@ -111,8 +108,7 @@ class G2Link extends ChangeNotifier {
     await _sdk.stopScan();
     final seen = discovered[sn] ?? const {};
     final mem = remembered[sn] ?? const {};
-    G2Endpoint pick(String side) =>
-        seen[side] ?? G2Endpoint(address: mem[side]!);
+    G2Endpoint pick(String side) => seen[side] ?? G2Endpoint(address: mem[side]!);
     final left = pick('left');
     final right = pick('right');
     connectedSn = sn;
@@ -163,20 +159,17 @@ class G2Link extends ChangeNotifier {
         for (final d in e.devices) {
           m[d.side] = d;
         }
-        final missing = [
-          if (m['left'] == null) '左',
-          if (m['right'] == null) '右',
-        ];
-        _setStatus(missing.isEmpty
-            ? '見つかった: $sn (左右そろった。押すと接続)'
-            : '見つかった: $sn (${missing.join("・")}がまだ見えない。Even アプリとつながっているかも)');
+        final missing = [if (m['left'] == null) '左', if (m['right'] == null) '右'];
+        _setStatus(
+          missing.isEmpty ? '見つかった: $sn (左右そろった。押すと接続)' : '見つかった: $sn (${missing.join("・")}がまだ見えない。Even アプリとつながっているかも)',
+        );
       case 'g2':
         if (e.side != null) return; // 左右それぞれの途中経過は見ない
         final phase = e.phase ?? '';
         if (phase == 'ready') {
           ready = true;
           _setStatus('${e.sn ?? connectedSn ?? ""} 接続完了');
-          unawaited(_openPage());
+          unawaited(openPage());
         } else if (phase == 'failed' || phase == 'disconnected') {
           ready = false;
           pageActive = false;
@@ -194,29 +187,55 @@ class G2Link extends ChangeNotifier {
     }
   }
 
-  Future<void> _openPage() async {
+  bool _opening = false;
+
+  /// 眼鏡に画面を作る。つないだ直後は SDK や眼鏡がまだ落ち着いていなくて
+  /// busy / notReady で断られることがあるので、少し待って何回かやり直す
+  Future<void> openPage() async {
+    if (!ready || pageActive || _opening) return;
+    _opening = true;
+    String? lastCode;
     try {
-      await _sdk.executeEvenHubCommand(EvenHubCommand.createPage, parameters: {
-        'widgetId': 11417,
-        'textObjects': [
-          {
-            'containerId': _containerId,
-            'containerName': _containerName,
-            'xPosition': 0,
-            'yPosition': 0,
-            'width': 576,
-            'height': 288,
-            'paddingLength': 12,
-            'content': 'Xmas シャンシャン\n\nスマホの準備をしています',
-            'isEventCapture': true,
-          },
-        ],
-      });
-      pageActive = true;
-      _lastBytes = 0;
-      _setStatus('眼鏡に表示中');
+      for (var attempt = 0; attempt < 5; attempt++) {
+        if (attempt > 0) {
+          _setStatus('画面を開いています… (やり直し $attempt 回目: ${_reason(lastCode ?? "")})');
+          await Future<void>.delayed(Duration(milliseconds: 600 * attempt));
+          if (!ready) return;
+        }
+        try {
+          await _sdk.executeEvenHubCommand(
+            EvenHubCommand.createPage,
+            parameters: {
+              'widgetId': 11417,
+              'textObjects': [
+                {
+                  'containerId': _containerId,
+                  'containerName': _containerName,
+                  'xPosition': 0,
+                  'yPosition': 0,
+                  'width': 576,
+                  'height': 288,
+                  'paddingLength': 12,
+                  'content': 'Xmas シャンシャン\n\nスマホの準備をしています',
+                  'isEventCapture': true,
+                },
+              ],
+            },
+          );
+          pageActive = true;
+          _lastBytes = 0;
+          _setStatus('眼鏡に表示中');
+          return;
+        } on PlatformException catch (e) {
+          lastCode = e.code;
+          if (e.code != 'busy' && e.code != 'notReady' && e.code != 'transportFailed') break;
+        }
+      }
+      _setStatus('画面を開けません: ${_reason(lastCode ?? "?")} (code: $lastCode)。「画面を開く」で試せます');
     } catch (e) {
       _setStatus('画面を開けません: $e');
+    } finally {
+      _opening = false;
     }
   }
 
@@ -237,11 +256,10 @@ class G2Link extends ChangeNotifier {
     final t0 = DateTime.now().microsecondsSinceEpoch;
     try {
       await _sdk
-          .executeEvenHubCommand(EvenHubCommand.updateText, parameters: {
-            'containerId': _containerId,
-            'containerName': _containerName,
-            'content': content,
-          })
+          .executeEvenHubCommand(
+            EvenHubCommand.updateText,
+            parameters: {'containerId': _containerId, 'containerName': _containerName, 'content': content},
+          )
           .timeout(const Duration(seconds: 3));
       final rtt = (DateTime.now().microsecondsSinceEpoch - t0) / 1000.0;
       rttMs = rttMs * 0.8 + rtt * 0.2;
@@ -275,13 +293,14 @@ class G2Link extends ChangeNotifier {
   }
 
   String _reason(String code) => switch (code) {
-        'notReady' => '眼鏡の画面が閉じている (眼鏡側で抜けたかも。もう一度接続)',
-        'disconnected' => '眼鏡との接続が切れた',
-        'transportFailed' => 'Bluetooth の送信に失敗',
-        'deviceRejected' => '眼鏡に断られた',
-        'invalidArguments' || 'invalidText' => '送った文字が受け付けられない',
-        _ => code,
-      };
+    'notReady' => '眼鏡の準備がまだ (つないだ直後か、画面が閉じている)',
+    'busy' => '眼鏡が前の命令を処理中',
+    'disconnected' => '眼鏡との接続が切れた',
+    'transportFailed' => 'Bluetooth の送信に失敗',
+    'deviceRejected' => '眼鏡に断られた',
+    'invalidArguments' || 'invalidText' => '送った文字が受け付けられない',
+    _ => code,
+  };
 
   void _setStatus(String s) {
     status = s;
