@@ -84,11 +84,9 @@ packages:
   even_devices_native:
     dependency: "direct main"
     description:
-      path: "."
-      ref: "109a59b54d6cb558e288326dcc3b5fc347de77cf"
-      resolved-ref: "109a59b54d6cb558e288326dcc3b5fc347de77cf"
-      url: "https://github.com/even-realities/flutter_enterprise_sdk.git"
-    source: git
+      path: "third_party/even_devices_native"
+      relative: true
+    source: path
     version: "0.1.0-beta.15"
   fake_async:
     dependency: transitive

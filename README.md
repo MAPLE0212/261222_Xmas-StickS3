@@ -85,9 +85,14 @@ PERFECT!   12 COMBO   3400
 1. Even Hub の Enterprise ページで、眼鏡のシリアル番号と app ID (`com.maple0212.xmasShanshan`) を登録し、
    「Download licenses」したファイルを `app/assets/licenses/licenses.json` に置く（git には入れない）。
    G2 のファームウェアは 2.5.0 以上が必要。
-2. **Xcode を新しくする**。Enterprise SDK の iOS 版は Swift 6.4.2 でビルドされていて、Xcode 16.4 (Swift 6.1.2) では読み込めない。
-3. Flutter の Swift Package Manager を有効にする（SDK が SwiftPM 専用のため。設定済み）: `flutter config --enable-swift-package-manager`
-4. `cd app && flutter run`
+2. Flutter の Swift Package Manager を有効にする（SDK が SwiftPM 専用のため。設定済み）: `flutter config --enable-swift-package-manager`
+3. iPhone をつないで `cd app && flutter run`（初回は Xcode で Runner の Signing に自分の Team を選ぶ）
+
+**Xcode は今の 16.4 のままでよい。** 公式の iOS 用 SDK は Swift 6.4.2 でビルド済みのバイナリで、
+本来は Xcode 27（macOS Tahoe 26.6 以上）が要る。そこで同じ版 (0.1.0-beta.15) の SDK をソースのまま
+`app/third_party/even_devices_native/` に置き、アプリと一緒にビルドしている。
+Xcode 16.4 で通すために 1 か所だけ書き方を変えた（`Vendor/PATCHES.md`）。
+Xcode 27 が使えるようになったら、`app/pubspec.yaml` を公式の git 指定に戻せる。
 
 テスト（判定ロジックと眼鏡の画面）: `cd app && flutter test`
 

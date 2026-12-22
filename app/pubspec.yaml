@@ -9,11 +9,10 @@ environment:
 dependencies:
   flutter:
     sdk: flutter
-  # Even G2 Enterprise SDK (公式ドキュメントが指定するコミットに固定)
+  # Even G2 Enterprise SDK。公式の版をこのリポジトリに置き、SDK をソースからビルドする
+  # (公式のバイナリは Xcode 27 が要るため)。third_party/even_devices_native/ios/even_devices_native/Vendor/PATCHES.md
   even_devices_native:
-    git:
-      url: https://github.com/even-realities/flutter_enterprise_sdk.git
-      ref: 109a59b54d6cb558e288326dcc3b5fc347de77cf
+    path: third_party/even_devices_native
   flutter_blue_plus: ^1.35.5
   just_audio: ^0.10.4
   shared_preferences: ^2.3.0
