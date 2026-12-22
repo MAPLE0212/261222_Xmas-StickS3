@@ -7,7 +7,7 @@ import 'package:flutter/services.dart';
 
 /// Even G2 Enterprise SDK の窓口。
 ///
-/// - ライセンス: assets/licenses/licenses.json (Even Hub の Enterprise ページから落としたもの)
+/// - ライセンス: assets/licenses/*.json (Even Hub の Enterprise ページから落としたもの。名前はそのままでよい)
 /// - 画面: 全面のテキストコンテナ 1 つ。毎回 updateText で書き換える
 /// - updateText は眼鏡の応答 (ACK) を待って終わるので、その往復時間を測って
 ///   「どれだけ先回りして送れば、ちょうどのタイミングで見えるか」の目安にする
@@ -44,11 +44,18 @@ class G2Link extends ChangeNotifier {
 
   Future<void> init() async {
     _sub = _sdk.events.listen(_onEvent, onError: (Object e) => _setStatus('SDK エラー: $e'));
+    // Even Hub から落としたファイルは「<app id>.licenses.json」という名前なので、
+    // assets/licenses/ にある .json ならどれでも読む
     String license;
     try {
-      license = await rootBundle.loadString('assets/licenses/licenses.json');
+      final manifest = await AssetManifest.loadFromAssetBundle(rootBundle);
+      final file = manifest
+          .listAssets()
+          .where((a) => a.startsWith('assets/licenses/') && a.endsWith('.json'))
+          .first;
+      license = await rootBundle.loadString(file);
     } catch (_) {
-      _setStatus('ライセンス未設定 (assets/licenses/licenses.json)');
+      _setStatus('ライセンス未設定 (assets/licenses/ に .json を置く)');
       return;
     }
     try {

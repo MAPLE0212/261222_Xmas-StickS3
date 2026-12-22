@@ -83,7 +83,7 @@ PERFECT!   12 COMBO   3400
 ### アプリを動かすまで
 
 1. Even Hub の Enterprise ページで、眼鏡のシリアル番号と app ID (`com.maple0212.xmasShanshan`) を登録し、
-   「Download licenses」したファイルを `app/assets/licenses/licenses.json` に置く（git には入れない）。
+   「Download licenses」したファイルを `app/assets/licenses/` (ダウンロードしたファイル名のままでよい) に置く（git には入れない）。
    G2 のファームウェアは 2.5.0 以上が必要。
 2. Flutter の Swift Package Manager を有効にする（SDK が SwiftPM 専用のため。設定済み）: `flutter config --enable-swift-package-manager`
 3. iPhone をつないで `cd app && flutter run`（初回は Xcode で Runner の Signing に自分の Team を選ぶ）
